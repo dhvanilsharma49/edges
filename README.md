@@ -47,7 +47,7 @@ Edges has no window or Dock icon. Look for its icon in the menu bar and click it
 | Slide the left edge | Screen brightness |
 | Slide the right edge | Volume |
 | Slide the top edge | Keyboard backlight |
-| Swipe the bottom edge left / right | Previous / next track |
+| Slide the bottom edge left / right | Seek back / forward in whatever is playing |
 | Double-tap the middle of the bottom edge | Play / pause |
 | Double-tap the top left corner | Mute |
 | Double-tap the top right corner | Play / pause |
@@ -63,14 +63,14 @@ A second finger cancels the gesture, so normal scrolling and clicking are left a
 
 ## Edge sliders
 
-Each of the four edges can be any of these. The bottom edge can also stay as **Swipes**.
+Each of the four edges can be any of these. The bottom edge can also be set to **Swipes**, for previous and next track.
 
 | Choice | What sliding does |
 |---|---|
 | Volume | Sets the output volume |
 | Screen brightness | Sets the built-in display's brightness |
 | Keyboard backlight | Sets the key light |
-| Seek | Presses the left and right arrow keys, to skip through video |
+| Seek what's playing | Moves through the current video or song, in any app. A short slide moves a few seconds, a long one several percent |
 | Fast scroll | Scrolls quickly |
 | Zoom | ⌘ plus and ⌘ minus |
 | Switch tabs | Control-Tab and Control-Shift-Tab |

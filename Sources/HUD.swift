@@ -29,8 +29,14 @@ struct HUDView: View {
     enum Content {
         case level(Slider, Float)
         case note(String)
+        case seek(position: Double, duration: Double, offset: Double)
     }
     let content: Content
+
+    static func clock(_ seconds: Double) -> String {
+        let t = Int(seconds.rounded())
+        return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+    }
 
     var body: some View {
         Group {
@@ -48,6 +54,20 @@ struct HUDView: View {
                     }.frame(height: 12)
                     Text("\(Int((value * 100).rounded()))").font(.system(size: 13, weight: .bold)).monospacedDigit()
                         .frame(width: 30, alignment: .trailing)
+                }
+            case let .seek(position, duration, offset):
+                HStack(spacing: 10) {
+                    Image(systemName: offset < 0 ? "backward.fill" : "forward.fill").foregroundStyle(Slider.seek.color)
+                    GeometryReader { geo in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.white.opacity(0.14))
+                            Slider.seek.color.frame(width: geo.size.width * min(1, max(0, position / duration)))
+                        }.clipShape(Capsule())
+                    }.frame(height: 10)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text(Self.clock(position)).font(.system(size: 13, weight: .bold))
+                        Text((offset < 0 ? "−" : "+") + Self.clock(abs(offset))).font(.system(size: 10, weight: .semibold)).opacity(0.65)
+                    }.monospacedDigit().frame(width: 56, alignment: .trailing)
                 }
             case let .note(text):
                 Text(text).font(.system(size: 14, weight: .bold)).lineLimit(1)

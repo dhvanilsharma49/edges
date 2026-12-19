@@ -28,6 +28,9 @@ let corner = t(0.03, 0.97)
 var bottom = EdgeRecognizer(); bottom.bottomSlides = true
 let slid = [[t(0.3, 0.02)], [t(0.4, 0.02)], [t(0.6, 0.02)], []].enumerated().flatMap { bottom.feed($1, at: Double($0) * 0.05) }
 check("bottom edge as a slider", slid.first == .began(.bottom) && slid.last == .ended && slid.count == 3)
+check("short seek is a few seconds", (2...4).contains(seekOffset(travel: 0.1, duration: 2912)))
+check("long seek is several percent", seekOffset(travel: 0.9, duration: 2912) / 2912 > 0.08)
+check("seek back mirrors forward", seekOffset(travel: -0.4, duration: 600) == -seekOffset(travel: 0.4, duration: 600))
 check("corner double-tap", run([[corner], [], [corner], []]) == [.doubleTap(.topLeft)])
 let middle = t(0.5, 0.02)
 check("bottom middle double-tap", run([[middle], [], [middle], []]) == [.doubleTap(.bottomMiddle)])

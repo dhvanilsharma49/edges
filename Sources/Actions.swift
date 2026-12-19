@@ -5,10 +5,10 @@ enum Slider: String, CaseIterable {
     case volume, brightness, keyboard, seek, scroll, zoom, tabs, none
     var title: String {
         ["volume": "Volume", "brightness": "Screen brightness", "keyboard": "Keyboard backlight",
-         "seek": "Seek (arrow keys)", "scroll": "Fast scroll", "zoom": "Zoom", "tabs": "Switch tabs",
+         "seek": "Seek what's playing", "scroll": "Fast scroll", "zoom": "Zoom", "tabs": "Switch tabs",
          "none": "Nothing"][rawValue]!
     }
-    var isStepped: Bool { [.seek, .scroll, .zoom, .tabs].contains(self) }
+    var isStepped: Bool { [.scroll, .zoom, .tabs].contains(self) }
     func get() -> Float? {
         switch self {
         case .volume: return Volume.get()
@@ -28,7 +28,6 @@ enum Slider: String, CaseIterable {
     /// One step of a stepped slider. `forward` is up or right.
     func step(forward: Bool, vertical: Bool) {
         switch self {
-        case .seek: Keys.press(forward ? 124 : 123)
         case .scroll: Keys.scroll(vertical: vertical, forward: forward)
         case .zoom: Keys.press(forward ? 24 : 27, .maskCommand)
         case .tabs: Keys.press(48, forward ? .maskControl : [.maskControl, .maskShift])
@@ -120,7 +119,7 @@ enum Action {
 enum Settings {
     private static let store = UserDefaults.standard
     private static let defaults = [
-        "slide.left": "brightness", "slide.right": "volume", "slide.top": "keyboard",
+        "slide.bottom": "seek", "slide.left": "brightness", "slide.right": "volume", "slide.top": "keyboard",
         "swipe.left": "previous", "swipe.right": "next",
         "tap.topLeft": "mute", "tap.topRight": "play", "tap.bottomLeft": "none", "tap.bottomRight": "none", "tap.bottomMiddle": "play",
     ]

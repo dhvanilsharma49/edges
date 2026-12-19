@@ -113,3 +113,11 @@ struct EdgeRecognizer {
         return []
     }
 }
+
+/// Seconds to seek for a slide of `travel` trackpad widths (+ is forward).
+/// Short slides move a few seconds; longer ones grow towards several percent of the item.
+func seekOffset(travel: Double, duration: Double) -> Double {
+    let x = min(abs(travel), 1)
+    let seconds = 20 * x + 0.15 * duration * x * x * x
+    return travel < 0 ? -seconds : seconds
+}

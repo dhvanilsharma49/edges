@@ -87,7 +87,7 @@ struct PanelView: View {
                 HStack {
                     dot(.bottomLeft)
                     Spacer()
-                    if Settings.slider(.bottom) == .none {
+                    if [.none, .seek].contains(Settings.slider(.bottom)) {
                         media("backward.fill", "previous")
                         media("play.fill", "play")
                         media("forward.fill", "next")

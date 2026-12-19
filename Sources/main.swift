@@ -34,6 +34,7 @@ final class App: NSObject, NSApplicationDelegate {
     private var sliding = Slider.none
     private var level: Float = 0
     private var travel: Float = 0
+    private var seek: SeekSlide?
     private var vertical = true
     private var trackpads = 0
     private var shortcuts: [String] = []
@@ -77,14 +78,16 @@ final class App: NSObject, NSApplicationDelegate {
         recognizer.margin = Float(Settings.edgeWidth)
         recognizer.bottomSlides = Settings.slider(.bottom) != .none
         for event in recognizer.feed(touches, at: time) {
-            if case .ended = event { sliding = .none; PointerFreeze.active = false; continue }
+            if case .ended = event { seek?.end(); seek = nil; sliding = .none; PointerFreeze.active = false; continue }
             if Settings.requireOption && !NSEvent.modifierFlags.contains(.option) { continue }
             switch event {
             case .began(let edge):
                 let slider = Settings.slider(edge)
                 vertical = edge == .left || edge == .right
                 travel = 0
-                if slider.isStepped {
+                if slider == .seek {
+                    seek = makeSeek()
+                } else if slider.isStepped {
                     guard AXIsProcessTrusted() else { hud.show(.note("Needs Accessibility")); continue }
                 } else {
                     guard let value = slider.get() else { continue }
@@ -94,6 +97,12 @@ final class App: NSObject, NSApplicationDelegate {
                 PointerFreeze.active = true
             case .moved(let delta):
                 guard sliding != .none else { continue }
+                if sliding == .seek {
+                    seek?.move(Double(delta) * Settings.sensitivity)
+                    travel += delta
+                    if abs(travel) >= 0.05 { travel = 0; tick() }
+                    continue
+                }
                 if sliding.isStepped {
                     travel += delta * Float(Settings.sensitivity)
                     while abs(travel) >= 0.06 {
@@ -122,6 +131,15 @@ final class App: NSObject, NSApplicationDelegate {
             case .ended:
                 break
             }
+        }
+    }
+
+    private func makeSeek() -> SeekSlide {
+        SeekSlide { [weak self] problem, target, offset, length in
+            guard let self else { return }
+            if let problem { hud.show(.note(problem)); show(problem); return }
+            hud.show(.seek(position: target, duration: length, offset: offset))
+            show(HUDView.clock(target))
         }
     }
 
