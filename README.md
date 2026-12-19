@@ -134,3 +134,7 @@ Allow **Edges** under **System Settings → Privacy & Security → Accessibility
 | `tools/icon.swift` | Draws the icon |
 
 Edges relies on private macOS frameworks (MultitouchSupport, DisplayServices and CoreBrightness), so a macOS update can break it, and it cannot go on the Mac App Store.
+
+## Licence
+
+[MIT](LICENSE)
