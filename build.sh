@@ -21,8 +21,8 @@ cat > build/Edges.app/Contents/Info.plist <<'PLIST'
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 <key>CFBundleIconFile</key><string>Edges</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
+<key>CFBundleVersion</key><string>2</string>
 </dict></plist>
 PLIST
 codesign --force -s - build/Edges.app

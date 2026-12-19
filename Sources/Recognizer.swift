@@ -5,10 +5,10 @@ struct Touch {
     let y: Float
 }
 
-enum SlideEdge: String, CaseIterable { case left, right, top }
-enum Corner: String, CaseIterable { case topLeft, topRight, bottomLeft, bottomRight }
+enum SlideEdge: String, CaseIterable { case left, right, top, bottom }
+enum Corner: String, CaseIterable { case topLeft, topRight, bottomLeft, bottomRight, bottomMiddle }
 
-/// Turns touch frames into edge slides, bottom swipes and corner double-taps.
+/// Turns touch frames into edge slides, bottom swipes and double-taps (corners and bottom middle).
 /// No system calls, so it can be tested.
 struct EdgeRecognizer {
     var margin: Float = 0.07          // how close to an edge a gesture must begin
@@ -16,6 +16,8 @@ struct EdgeRecognizer {
     var swipeDistance: Float = 0.2    // bottom-edge travel for a swipe
     var cornerSize: Float = 0.12
     var tapTime = 0.25, doubleTapGap = 0.4
+
+    var bottomSlides = false          // the bottom edge is a slider, not a swipe
 
     enum Event: Equatable {
         case began(SlideEdge)
@@ -71,6 +73,7 @@ struct EdgeRecognizer {
             } else if s.y >= 1 - margin {
                 return begin(.top, t.id, t.x)
             } else if s.y <= margin {
+                if bottomSlides { return begin(.bottom, t.id, t.x) }
                 if abs(dx) >= swipeDistance { state = .ignored; return [.swipe(right: dx > 0)] }
                 state = .armed(s)
             } else {
@@ -78,7 +81,7 @@ struct EdgeRecognizer {
             }
         case let .sliding(id, edge, last):
             if t.id != id { state = .ignored; return [.ended] }
-            let now = edge == .top ? t.x : t.y
+            let now = edge == .top || edge == .bottom ? t.x : t.y
             state = .sliding(id: id, edge: edge, last: now)
             if now != last { return [.moved(now - last)] }
         case .ignored:
@@ -96,7 +99,7 @@ struct EdgeRecognizer {
         let left = s.x <= cornerSize, right = s.x >= 1 - cornerSize
         let bottom = s.y <= cornerSize, top = s.y >= 1 - cornerSize
         if top { return left ? .topLeft : right ? .topRight : nil }
-        if bottom { return left ? .bottomLeft : right ? .bottomRight : nil }
+        if bottom { return left ? .bottomLeft : right ? .bottomRight : abs(s.x - 0.5) <= 0.15 ? .bottomMiddle : nil }
         return nil
     }
 

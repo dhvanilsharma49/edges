@@ -25,7 +25,13 @@ check("bottom swipe right, once", run([[t(0.3, 0.02)], [t(0.4, 0.02)], [t(0.55, 
 check("bottom swipe left", run([[t(0.7, 0.02)], [t(0.4, 0.02)], []]) == [.swipe(right: false)])
 check("short bottom move is ignored", run([[t(0.3, 0.02)], [t(0.38, 0.02)], []]).isEmpty)
 let corner = t(0.03, 0.97)
+var bottom = EdgeRecognizer(); bottom.bottomSlides = true
+let slid = [[t(0.3, 0.02)], [t(0.4, 0.02)], [t(0.6, 0.02)], []].enumerated().flatMap { bottom.feed($1, at: Double($0) * 0.05) }
+check("bottom edge as a slider", slid.first == .began(.bottom) && slid.last == .ended && slid.count == 3)
 check("corner double-tap", run([[corner], [], [corner], []]) == [.doubleTap(.topLeft)])
+let middle = t(0.5, 0.02)
+check("bottom middle double-tap", run([[middle], [], [middle], []]) == [.doubleTap(.bottomMiddle)])
+check("bottom off-centre tap is ignored", run([[t(0.25, 0.02)], [], [t(0.25, 0.02)], []]).isEmpty)
 check("single tap is ignored", run([[corner], []]).isEmpty)
 check("slow second tap is ignored", run([[corner], []] + Array(repeating: [], count: 12) + [[corner], []]).isEmpty)
 check("taps in different corners are ignored", run([[corner], [], [t(0.97, 0.97)], []]).isEmpty)

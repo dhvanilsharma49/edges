@@ -1,8 +1,16 @@
 import AppKit
 
-enum Haptics: String, CaseIterable {
-    case off, light, strong
-    var title: String { rawValue.capitalized }
+enum Haptics: Int, CaseIterable {
+    case off, soft, medium, strong, max
+    var title: String { ["Off", "Soft", "Medium", "Strong", "Max"][rawValue] }
+
+    /// The motor only has a few fixed pulses, so the top step plays the hardest one twice.
+    func play(end: Bool = false) {
+        let pulses: [Actuator.Pulse?] = [nil, .soft, .medium, .hard, .hard]
+        guard let pulse = pulses[rawValue] else { return }
+        Actuator.play(end ? .hard : pulse)
+        if self == .max { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { Actuator.play(pulse) } }
+    }
 }
 
 /// What the panel shows. The app keeps it current.

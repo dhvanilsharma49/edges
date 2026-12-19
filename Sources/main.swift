@@ -33,10 +33,13 @@ final class App: NSObject, NSApplicationDelegate {
     private var recognizer = EdgeRecognizer()
     private var sliding = Slider.none
     private var level: Float = 0
+    private var travel: Float = 0
+    private var vertical = true
     private var trackpads = 0
     private var shortcuts: [String] = []
     private var hideTitle: DispatchWorkItem?
     private let model = Model()
+    private let hud = HUD()
     private var panel: DropPanel!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -48,7 +51,7 @@ final class App: NSObject, NSApplicationDelegate {
         model.refresh()
         panel = DropPanel(model: model)
         trackpads = Multitouch.start { [unowned self] in handle($0, $1) }
-        NSLog("Edges: reading %d trackpad(s)", trackpads)
+        NSLog("Edges: reading %d trackpad(s), haptics %@", trackpads, Actuator.available ? "ready" : "unavailable")
         _ = freeze.install()
         loadShortcuts()
     }
@@ -57,23 +60,45 @@ final class App: NSObject, NSApplicationDelegate {
 
     private func handle(_ touches: [Touch], _ time: Double) {
         recognizer.margin = Float(Settings.edgeWidth)
+        recognizer.bottomSlides = Settings.slider(.bottom) != .none
         for event in recognizer.feed(touches, at: time) {
             if case .ended = event { sliding = .none; PointerFreeze.active = false; continue }
             if Settings.requireOption && !NSEvent.modifierFlags.contains(.option) { continue }
             switch event {
             case .began(let edge):
                 let slider = Settings.slider(edge)
-                guard let value = slider.get() else { continue }
+                vertical = edge == .left || edge == .right
+                travel = 0
+                if slider.isStepped {
+                    guard AXIsProcessTrusted() else { hud.show(.note("Needs Accessibility")); continue }
+                } else {
+                    guard let value = slider.get() else { continue }
+                    level = value
+                }
                 sliding = slider
-                level = value
                 PointerFreeze.active = true
             case .moved(let delta):
                 guard sliding != .none else { continue }
+                if sliding.isStepped {
+                    travel += delta * Float(Settings.sensitivity)
+                    while abs(travel) >= 0.06 {
+                        let forward = travel > 0
+                        travel -= forward ? 0.06 : -0.06
+                        sliding.step(forward: forward, vertical: vertical)
+                        tick()
+                        let arrow = vertical ? (forward ? "↑" : "↓") : (forward ? "→" : "←")
+                        hud.show(.note("\(sliding.title)  \(arrow)"))
+                    }
+                    continue
+                }
                 let old = level
                 level = min(1, max(0, level + delta * 1.3 * Float(Settings.sensitivity)))
                 sliding.set(level)
                 for edge in SlideEdge.allCases where Settings.slider(edge) == sliding { model.levels[edge] = level }
-                if Int(old * 16) != Int(level * 16) { tick() }
+                // A tick every 5%, and a firmer one on reaching either end.
+                if level != old && (level == 0 || level == 1) { tick(end: true) }
+                else if Int(old * 20) != Int(level * 20) { tick() }
+                hud.show(.level(sliding, level))
                 show("\(sliding.title) \(Int((level * 100).rounded()))%")
             case .swipe(let right):
                 perform("swipe." + (right ? "right" : "left"))
@@ -88,16 +113,15 @@ final class App: NSObject, NSApplicationDelegate {
     private func perform(_ key: String) {
         let id = Settings.get(key)
         guard id != "none" else { return }
-        if Action.needsAccess(id) && !AXIsProcessTrusted() { show("Needs Accessibility"); return }
+        if Action.needsAccess(id) && !AXIsProcessTrusted() { hud.show(.note("Needs Accessibility")); show("Needs Accessibility"); return }
         Action.run(id)
         tick()
+        hud.show(.note(Action.title(id)))
         show(Action.title(id))
     }
 
-    private func tick() {
-        guard Settings.haptics != .off else { return }
-        NSHapticFeedbackManager.defaultPerformer.perform(Settings.haptics == .strong ? .levelChange : .alignment,
-                                                         performanceTime: .now)
+    private func tick(end: Bool = false) {
+        Settings.haptics.play(end: end)
     }
 
     private func show(_ text: String) {
@@ -130,13 +154,16 @@ final class App: NSObject, NSApplicationDelegate {
         case .edge(let edge): addSliderChoices(menu, edge)
         case .corner(let corner): addActionChoices(menu, "tap." + corner.rawValue)
         case .corners:
-            for c in Corner.allCases { addTrigger(menu, "Double-tap " + words(c), "tap." + c.rawValue) }
+            for c in Corner.allCases where c != .bottomMiddle { addTrigger(menu, "Double-tap " + words(c), "tap." + c.rawValue) }
         case .media:
+            addSliderChoices(submenu(menu, "Bottom edge: \(sliderName(.bottom))"), .bottom)
+            menu.addItem(.separator())
             addTrigger(menu, "Bottom swipe left", "swipe.left")
             addTrigger(menu, "Bottom swipe right", "swipe.right")
+            addTrigger(menu, "Double-tap bottom middle", "tap.bottomMiddle")
         case .settings:
             for edge in SlideEdge.allCases {
-                addSliderChoices(submenu(menu, "\(edge.rawValue.capitalized) edge: \(Settings.slider(edge).title)"), edge)
+                addSliderChoices(submenu(menu, "\(edge.rawValue.capitalized) edge: \(sliderName(edge))"), edge)
             }
             menu.addItem(.separator())
             let option = menu.addItem(withTitle: "Only while holding ⌥", action: #selector(toggleOption), keyEquivalent: "")
@@ -149,13 +176,22 @@ final class App: NSObject, NSApplicationDelegate {
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
+    private func sliderName(_ edge: SlideEdge) -> String {
+        let s = Settings.slider(edge)
+        return s == .none && edge == .bottom ? "Swipes" : s.title
+    }
+
     private func words(_ c: Corner) -> String {
-        ["topLeft": "top left", "topRight": "top right", "bottomLeft": "bottom left", "bottomRight": "bottom right"][c.rawValue]!
+        ["topLeft": "top left", "topRight": "top right", "bottomLeft": "bottom left", "bottomRight": "bottom right", "bottomMiddle": "bottom middle"][c.rawValue]!
     }
 
     private func addSliderChoices(_ menu: NSMenu, _ edge: SlideEdge) {
         let current = Settings.slider(edge)
-        for s in Slider.allCases { choice(menu, s.title, "slide." + edge.rawValue, s.rawValue, s == current) }
+        for s in Slider.allCases {
+            if s == .seek || s == .none { menu.addItem(.separator()) }
+            let name = s == .none && edge == .bottom ? "Swipes" : s.title
+            choice(menu, name, "slide." + edge.rawValue, s.rawValue, s == current)
+        }
     }
 
     private func addTrigger(_ menu: NSMenu, _ name: String, _ key: String) {
@@ -233,6 +269,18 @@ if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLi
         renderer.scale = 2
         if let image = renderer.cgImage, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+        }
+    }
+    MainActor.assumeIsolated {
+        let bars = VStack(spacing: 10) {
+            HUDView(content: .level(.volume, 0.67))
+            HUDView(content: .level(.brightness, 0.45))
+            HUDView(content: .level(.keyboard, 0.8))
+        }.padding(10)
+        let renderer = ImageRenderer(content: bars)
+        renderer.scale = 2
+        if let image = renderer.cgImage, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) {
+            try? png.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 1] + ".hud.png"))
         }
     }
     exit(0)

@@ -31,6 +31,22 @@ enum Volume {
 }
 
 extension Volume {
+    /// Flips mute on the default input device. Returns the new state.
+    static func toggleMicMute() -> Bool? {
+        var id = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        var input = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
+            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &input, 0, nil, &size, &id) == noErr else { return nil }
+        var mute = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyMute,
+            mScope: kAudioDevicePropertyScopeInput, mElement: kAudioObjectPropertyElementMain)
+        var value: UInt32 = 0
+        size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(id, &mute, 0, nil, &size, &value) == noErr else { return nil }
+        value = value == 0 ? 1 : 0
+        return AudioObjectSetPropertyData(id, &mute, 0, nil, size, &value) == noErr ? value == 1 : nil
+    }
+
     /// Flips mute on the default output device. Returns the new state.
     static func toggleMute() -> Bool? {
         guard let id = device() else { return nil }

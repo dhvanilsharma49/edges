@@ -9,8 +9,7 @@ final class DropPanel: NSPanel {
 
     static func background(_ content: PanelView) -> some View {
         content
-            .background(LinearGradient(colors: [Color(red: 0.19, green: 0.15, blue: 0.14), Color(red: 0.08, green: 0.11, blue: 0.12)],
-                                       startPoint: .topLeading, endPoint: .bottomTrailing).opacity(0.94))
+            .background(WaveBackground().opacity(0.9))     // the rest lets the desktop through
             .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(.white.opacity(0.18)))
     }
@@ -24,8 +23,12 @@ final class DropPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         appearance = NSAppearance(named: .darkAqua)
         let host = FirstClickHost(rootView: AnyView(Self.background(PanelView(model: model))))
-        contentView = host
-        setContentSize(host.fittingSize)
+        let size = host.fittingSize
+        let glass = NSGlassEffectView(frame: NSRect(origin: .zero, size: size))
+        glass.cornerRadius = 28
+        glass.contentView = host
+        contentView = glass
+        setContentSize(size)
     }
 
     override var canBecomeKey: Bool { true }
