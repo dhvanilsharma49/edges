@@ -21,7 +21,15 @@ A menu bar app that turns the edges of a MacBook trackpad into controls. Slide a
 
 ## Install
 
-You need a MacBook and Xcode (or its command line tools). Edges was built and tried on macOS 27. It uses macOS 26 glass effects.
+Needs a MacBook with macOS 26 or later. It was built and tried on macOS 27, on Apple silicon. The Intel build is untested.
+
+**Download**
+
+1. Get `Edges.dmg` from the [latest release](https://github.com/dhvanilsharma49/edges/releases/latest).
+2. Open it and drag **Edges** into **Applications**.
+3. Open Edges. macOS blocks it the first time, because it is not notarised by Apple. Go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+**Or build it yourself** (needs Xcode or its command line tools):
 
 ```sh
 git clone https://github.com/dhvanilsharma49/edges.git
@@ -132,6 +140,7 @@ Allow **Edges** under **System Settings → Privacy & Security → Accessibility
 | `Sources/Panel.swift`, `HUD.swift`, `Glass.swift` | Interface |
 | `Tests/main.swift` | Gesture tests, run by `build.sh` |
 | `tools/icon.swift` | Draws the icon |
+| `tools/dmg.sh` | Makes `build/Edges.dmg` |
 
 Edges relies on private macOS frameworks (MultitouchSupport, DisplayServices and CoreBrightness), so a macOS update can break it, and it cannot go on the Mac App Store.
 
