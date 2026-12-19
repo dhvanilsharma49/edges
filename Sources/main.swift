@@ -54,6 +54,21 @@ final class App: NSObject, NSApplicationDelegate {
         NSLog("Edges: reading %d trackpad(s), haptics %@", trackpads, Actuator.available ? "ready" : "unavailable")
         _ = freeze.install()
         loadShortcuts()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(wake),
+                                                          name: NSWorkspace.didWakeNotification, object: nil)
+    }
+
+    /// The trackpad connection can die during sleep, so make it again shortly after waking.
+    @objc private func wake() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            guard let self else { return }
+            recognizer = EdgeRecognizer()
+            sliding = .none
+            PointerFreeze.active = false
+            trackpads = Multitouch.reconnect()
+            Actuator.reconnect()
+            NSLog("Edges: reconnected after wake, %d trackpad(s)", trackpads)
+        }
     }
 
     // MARK: Gestures

@@ -14,7 +14,11 @@ enum Actuator {
         dlsym(lib, name).map { unsafeBitCast($0, to: T.self) }
     }
 
-    private static let actuators: [CFTypeRef] = {
+    private static var actuators = find()
+
+    static func reconnect() { actuators = find() }
+
+    private static func find() -> [CFTypeRef] {
         guard let list = symbol("MTDeviceCreateList", CreateList.self),
               let deviceID = symbol("MTDeviceGetDeviceID", DeviceID.self),
               let create = symbol("MTActuatorCreateFromDeviceID", Create.self),
@@ -27,7 +31,7 @@ enum Actuator {
                   let actuator = create(id)?.takeRetainedValue(), open(actuator) == 0 else { return nil }
             return actuator
         }
-    }()
+    }
 
     static var available: Bool { !actuators.isEmpty }
 

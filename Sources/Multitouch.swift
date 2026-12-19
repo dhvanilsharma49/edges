@@ -12,6 +12,8 @@ private typealias Start = @convention(c) (UnsafeMutableRawPointer, Int32) -> Voi
 private let stride = 96, idOffset = 16, stateOffset = 20, xOffset = 32, yOffset = 36
 private let touching: Int32 = 4
 
+private typealias Stop = @convention(c) (UnsafeMutableRawPointer) -> Int32
+
 private var handler: (([Touch], Double) -> Void)?
 
 private let onFrame: Callback = { _, data, count, time, _ in
@@ -32,17 +34,32 @@ private let onFrame: Callback = { _, data, count, time, _ in
 enum Multitouch {
     private static var devices: CFArray?    // kept alive while running
 
+    private static let lib = dlopen("/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport", RTLD_NOW)
+
     /// Returns the number of trackpads being read.
     static func start(_ onTouches: @escaping ([Touch], Double) -> Void) -> Int {
-        let path = "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport"
-        guard let lib = dlopen(path, RTLD_NOW),
-              let list = dlsym(lib, "MTDeviceCreateList"),
+        handler = onTouches
+        return connect()
+    }
+
+    /// Drops the old connection and makes a new one. It can go dead while the Mac sleeps.
+    static func reconnect() -> Int {
+        if let devices, let stop = dlsym(lib, "MTDeviceStop") {
+            for i in 0..<CFArrayGetCount(devices) {
+                guard let raw = CFArrayGetValueAtIndex(devices, i) else { continue }
+                _ = unsafeBitCast(stop, to: Stop.self)(UnsafeMutableRawPointer(mutating: raw))
+            }
+        }
+        return connect()
+    }
+
+    private static func connect() -> Int {
+        guard let list = dlsym(lib, "MTDeviceCreateList"),
               let register = dlsym(lib, "MTRegisterContactFrameCallback"),
               let start = dlsym(lib, "MTDeviceStart"),
               let found = unsafeBitCast(list, to: CreateList.self)()?.takeRetainedValue()
         else { return 0 }
         devices = found
-        handler = onTouches
         let count = CFArrayGetCount(found)
         for i in 0..<count {
             guard let raw = CFArrayGetValueAtIndex(found, i) else { continue }
